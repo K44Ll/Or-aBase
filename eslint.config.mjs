@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Installed agent skills and generated artifacts:
+    ".opencode/**",
+    ".agents/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

@@ -1,0 +1,321 @@
+// OrçaBase database schema
+// Conventions:
+// - Money is always stored as integer cents (Int).
+// - Every tenant-owned row carries userId; all queries must filter by it.
+// - Soft delete (deletedAt) is used where commercial history matters.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth models (names/fields expected by better-auth's Prisma adapter)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  businessProfile BusinessProfile?
+  preferences     UserPreference?
+  customers       Customer[]
+  quotations      Quotation[]
+  quotationEvents QuotationEvent[]
+  subscription    Subscription?
+  usageRecords    UsageRecord[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Tenant & preferences
+// ---------------------------------------------------------------------------
+
+model BusinessProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legalName             String?
+  tradeName             String?
+  logoUrl               String?
+  email                 String?
+  phone                 String?
+  address               String?
+  document              String? // CPF or CNPJ
+  defaultValidityDays   Int      @default(15)
+  defaultNotes          String?
+  defaultTerms          String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("business_profiles")
+}
+
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme     String   @default("dark")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("user_preferences")
+}
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  company    String?
+  email      String?
+  phone      String?
+  document   String? // CPF or CNPJ
+  address    String?
+  notes      String?
+  deletedAt  DateTime? // soft delete preserves quotation history
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  quotations Quotation[]
+
+  @@index([userId, name])
+  @@index([userId, deletedAt])
+  @@map("customers")
+}
+
+// ---------------------------------------------------------------------------
+// Quotations
+// ---------------------------------------------------------------------------
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  VIEWED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model Quotation {
+  id           String          @id @default(cuid())
+  number       Int             @unique @default(autoincrement())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId   String?
+  customer     Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  title        String
+  description  String?
+  status       QuotationStatus @default(DRAFT)
+  issueDate    DateTime        @default(now())
+  validUntil   DateTime?
+  notes        String?
+  terms        String?
+
+  // Money, all in integer cents.
+  subtotalCents Int @default(0)
+  discountCents Int @default(0)
+  additionCents Int @default(0)
+  totalCents    Int @default(0)
+
+  // Snapshots captured when the quotation leaves DRAFT, so editing a customer
+  // or business profile later never rewrites an issued document.
+  customerSnapshot Json?
+  businessSnapshot Json?
+
+  archivedAt DateTime?
+  sentAt     DateTime?
+  viewedAt   DateTime?
+  approvedAt DateTime?
+  rejectedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  items        QuotationItem[]
+  events       QuotationEvent[]
+  publicTokens PublicQuotationToken[]
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([customerId])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id             String    @id @default(cuid())
+  quotationId    String
+  quotation      Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  position       Int
+  name           String
+  description    String?
+  unit           String?
+  quantity       Decimal   @db.Decimal(12, 3)
+  unitPriceCents Int
+  totalCents     Int
+
+  @@index([quotationId])
+  @@map("quotation_items")
+}
+
+enum QuotationEventType {
+  CREATED
+  UPDATED
+  DUPLICATED
+  SENT
+  SHARED
+  VIEWED
+  APPROVED
+  REJECTED
+  ARCHIVED
+  UNARCHIVED
+  EXPIRED
+}
+
+model QuotationEvent {
+  id          String             @id @default(cuid())
+  quotationId String
+  quotation   Quotation          @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type        QuotationEventType
+  metadata    Json?
+  createdAt   DateTime           @default(now())
+
+  @@index([quotationId, createdAt])
+  @@map("quotation_events")
+}
+
+model PublicQuotationToken {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  token       String    @unique
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([quotationId])
+  @@map("public_quotation_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Plans & usage (payment gateway intentionally not implemented yet)
+// ---------------------------------------------------------------------------
+
+enum SubscriptionStatus {
+  INACTIVE
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+model Plan {
+  id         String   @id // "free" | "pro" | "business"
+  name       String
+  priceCents Int      @default(0)
+  limits     Json?
+  features   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId             String
+  plan               Plan               @relation(fields: [planId], references: [id])
+  status             SubscriptionStatus @default(INACTIVE)
+  provider           String?
+  providerCustomerId String?
+  providerSubscriptionId String?
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([planId])
+  @@map("subscriptions")
+}
+
+model UsageRecord {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metric    String
+  quantity  Int      @default(1)
+  period    DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, metric, period])
+  @@map("usage_records")
+}
