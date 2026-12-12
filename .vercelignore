@@ -1,0 +1,12 @@
+.env
+.env.*
+.agents
+.opencode
+test-results
+playwright-report
+coverage
+docs
+tests
+scripts/visual-check.mjs
+scripts/smoke.mjs
+scripts/db-check.mjs
