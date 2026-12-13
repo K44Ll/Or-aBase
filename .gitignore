@@ -46,3 +46,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# agent scratch (superpowers)
+.superpowers/
