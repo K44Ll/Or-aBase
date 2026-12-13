@@ -68,6 +68,9 @@ export async function POST(request: Request) {
 
   const result = await requestChatCompletion({ messages: context, signal: request.signal });
   if (!result.ok) {
+    // A client abort already consumed an upstream request: keep the quota
+    // reservation instead of refunding it.
+    if (result.status === 499) return new Response(null, { status: 499 });
     await releaseChatRequest(reservation.reservationId);
     return jsonError(result.message, result.status, { userMessageId: userMessage.id });
   }

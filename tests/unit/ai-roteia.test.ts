@@ -55,4 +55,19 @@ describe("requestChatCompletion", () => {
     const result = await requestChatCompletion({ messages: [] });
     expect(result).toEqual({ ok: false, status: 500, message: "Assistente não configurado." });
   });
+
+  it("distinguishes a client abort from an upstream failure", async () => {
+    vi.stubEnv("ROTEIA_API_KEY", "test-key");
+    vi.stubEnv("MODEL", "test-model");
+    const controller = new AbortController();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        controller.abort();
+        return Promise.reject(new DOMException("aborted", "AbortError"));
+      })
+    );
+    const result = await requestChatCompletion({ messages: [], signal: controller.signal });
+    expect(result).toEqual({ ok: false, status: 499, message: "Requisição cancelada." });
+  });
 });

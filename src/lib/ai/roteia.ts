@@ -16,7 +16,7 @@ export type RoteiaConfig = {
   baseUrl: string;
 };
 
-export function getRoteiaConfig(env: NodeJS.ProcessEnv = process.env): RoteiaConfig {
+export function getRoteiaConfig(env: Record<string, string | undefined> = process.env): RoteiaConfig {
   return {
     apiKey: env.ROTEIA_API_KEY?.trim() || null,
     model: env.MODEL?.trim() || null,
@@ -69,6 +69,9 @@ export async function requestChatCompletion({
     }
     return { ok: true, response };
   } catch {
+    if (signal?.aborted) {
+      return { ok: false, status: 499, message: "Requisição cancelada." };
+    }
     return { ok: false, status: 502, message: "Não consegui falar com o assistente agora." };
   }
 }

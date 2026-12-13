@@ -12,6 +12,38 @@ async function register(page: Page, email: string) {
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
+test("a rota real persiste o histórico no banco", async ({ page }) => {
+  await register(page, `e2e-ia-real+${Date.now()}@orcabase.test`);
+
+  const send = await page.request.post("/api/ai/chat", {
+    data: { message: "Como criar um orçamento?" },
+  });
+  expect(send.status()).toBe(200);
+  const body = await send.text();
+  expect(body).toContain('"type":"delta"');
+  expect(body).toContain('"type":"done"');
+
+  const historyResponse = await page.request.get("/api/ai/conversation");
+  expect(historyResponse.status()).toBe(200);
+  const history = (await historyResponse.json()) as {
+    messages: { role: string; content: string }[];
+  };
+  expect(
+    history.messages.some(
+      (message) => message.role === "USER" && message.content === "Como criar um orçamento?"
+    )
+  ).toBe(true);
+  expect(
+    history.messages.some(
+      (message) => message.role === "ASSISTANT" && message.content.includes("stub de teste")
+    )
+  ).toBe(true);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Abrir assistente de IA" }).click();
+  await expect(page.getByText("Resposta do stub de teste do OrçaBase.").first()).toBeVisible();
+});
+
 test("assistente responde, carrega histórico após reload e limpa a conversa", async ({ page }) => {
   const history: { id: string; role: string; content: string; createdAt: string }[] = [];
 

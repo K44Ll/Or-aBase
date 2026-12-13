@@ -73,6 +73,15 @@ export function createAssistantStream(
           callbacks.onDelta(delta);
           controller.enqueue(encoder.encode(encodeChatEvent({ type: "delta", text: delta })));
         }
+        if (parsed.done) {
+          // Upstream may keep the connection open after [DONE].
+          try {
+            await reader.cancel();
+          } catch {
+            // already closed
+          }
+          await finalize(controller);
+        }
       } catch {
         await finalize(controller, "A resposta foi interrompida.");
       }

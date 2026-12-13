@@ -53,6 +53,21 @@ describe("createAssistantStream", () => {
     await vi.waitFor(() => expect(onFinish).toHaveBeenCalledWith("parcial", null));
   });
 
+  it("finishes on [DONE] without waiting for the connection to close", async () => {
+    const onFinish = vi.fn().mockResolvedValue(undefined);
+    const upstream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode('data: {"choices":[{"delta":{"content":"fim"}}]}\n\ndata: [DONE]\n\n')
+        );
+        // Intentionally never closes, like a proxy that keeps the connection open.
+      },
+    });
+    const out = await readAll(createAssistantStream(upstream, { onDelta: vi.fn(), onFinish }));
+    expect(out).toContain('"type":"done"');
+    expect(onFinish).toHaveBeenCalledWith("fim", null);
+  });
+
   it("emits an error event and still reports what was received when upstream fails", async () => {
     const onFinish = vi.fn().mockResolvedValue(undefined);
     let pulls = 0;

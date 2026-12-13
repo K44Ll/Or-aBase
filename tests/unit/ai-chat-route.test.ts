@@ -124,4 +124,19 @@ describe("POST /api/ai/chat", () => {
     expect(text).toContain('"type":"delta","text":"resposta única"');
     expect(text).toContain('"type":"done"');
   });
+
+  it("keeps the reservation when the client aborts before the upstream responds", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const response = await POST(
+      new Request("http://localhost/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "oi" }),
+        signal: controller.signal,
+      })
+    );
+    expect(response.status).toBe(499);
+    expect(dal.releaseChatRequest).not.toHaveBeenCalled();
+  });
 });
