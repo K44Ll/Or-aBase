@@ -65,7 +65,7 @@ export function parseUpstreamSse(buffer: string): SseParseResult {
 
 export type ChatStreamEvent =
   | { type: "delta"; text: string }
-  | { type: "done"; messageId: string }
+  | { type: "done" }
   | { type: "error"; message: string };
 
 export function encodeChatEvent(event: ChatStreamEvent): string {
@@ -82,8 +82,8 @@ export function parseChatEvent(data: string): ChatStreamEvent | null {
   if (parsed.type === "delta" && typeof parsed.text === "string") {
     return { type: "delta", text: parsed.text };
   }
-  if (parsed.type === "done" && typeof parsed.messageId === "string") {
-    return { type: "done", messageId: parsed.messageId };
+  if (parsed.type === "done") {
+    return { type: "done" };
   }
   if (parsed.type === "error" && typeof parsed.message === "string") {
     return { type: "error", message: parsed.message };

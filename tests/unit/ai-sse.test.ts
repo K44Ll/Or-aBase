@@ -46,7 +46,7 @@ describe("chat stream events", () => {
   });
 
   it("parses known events and ignores unknown ones", () => {
-    expect(parseChatEvent('{"type":"done","messageId":"m2"}')).toEqual({ type: "done", messageId: "m2" });
+    expect(parseChatEvent('{"type":"done","messageId":"m2"}')).toEqual({ type: "done" });
     expect(parseChatEvent('{"type":"unknown"}')).toBeNull();
     expect(parseChatEvent("nope")).toBeNull();
   });
