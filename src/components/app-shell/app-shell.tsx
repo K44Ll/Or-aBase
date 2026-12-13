@@ -1,6 +1,7 @@
 "use client";
 
 import { LogoWordmark } from "@/components/brand/logo";
+import { AiChatWidget } from "@/components/ai/ai-chat-widget";
 import { Avatar } from "@/components/ui/empty-state";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { authClient } from "@/lib/auth-client";
@@ -177,6 +178,7 @@ export function AppShell({
         </header>
 
         <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+        <AiChatWidget />
       </div>
     </div>
   );
