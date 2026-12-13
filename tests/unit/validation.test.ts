@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   businessProfileInputSchema,
+  chatSendSchema,
   customerInputSchema,
   quotationInputSchema,
 } from "@/lib/validation";
@@ -102,5 +103,25 @@ describe("businessProfileInputSchema", () => {
 
     expect(businessProfileInputSchema.safeParse({ defaultValidityDays: 0 }).success).toBe(false);
     expect(businessProfileInputSchema.safeParse({ defaultValidityDays: 500 }).success).toBe(false);
+  });
+});
+
+describe("chatSendSchema", () => {
+  it("accepts a message and trims it", () => {
+    const parsed = chatSendSchema.parse({ message: "  Como criar um orçamento?  " });
+    expect(parsed.message).toBe("Como criar um orçamento?");
+  });
+
+  it("rejects empty and whitespace-only messages", () => {
+    expect(chatSendSchema.safeParse({ message: "" }).success).toBe(false);
+    expect(chatSendSchema.safeParse({ message: "   " }).success).toBe(false);
+  });
+
+  it("rejects messages over 4000 characters", () => {
+    expect(chatSendSchema.safeParse({ message: "a".repeat(4001) }).success).toBe(false);
+  });
+
+  it("accepts an optional retryUserMessageId", () => {
+    expect(chatSendSchema.safeParse({ message: "oi", retryUserMessageId: "msg_1" }).success).toBe(true);
   });
 });

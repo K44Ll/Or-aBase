@@ -147,3 +147,20 @@ export type QuotationItemInput = z.infer<typeof quotationItemInputSchema>;
 export const profileNameSchema = z.object({
   name: z.string().trim().min(1, "Informe seu nome.").max(120),
 });
+
+/* ------------------------------------------------------------------ */
+/* AI chat                                                             */
+/* ------------------------------------------------------------------ */
+
+export const MAX_CHAT_MESSAGE_LENGTH = 4000;
+
+export const chatSendSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, "Escreva uma mensagem.")
+    .max(MAX_CHAT_MESSAGE_LENGTH, `Máximo de ${MAX_CHAT_MESSAGE_LENGTH} caracteres.`),
+  retryUserMessageId: z.string().min(1).max(64).optional(),
+});
+
+export type ChatSendInput = z.infer<typeof chatSendSchema>;
