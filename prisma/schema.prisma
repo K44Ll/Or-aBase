@@ -37,6 +37,7 @@ model User {
   quotationEvents QuotationEvent[]
   subscription    Subscription?
   usageRecords    UsageRecord[]
+  aiConversations AiConversation[]
 
   @@map("user")
 }
@@ -318,4 +319,41 @@ model UsageRecord {
 
   @@index([userId, metric, period])
   @@map("usage_records")
+}
+
+// ---------------------------------------------------------------------------
+// AI chat
+// ---------------------------------------------------------------------------
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+model AiConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String      @default("Conversa")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  AiMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id               String         @id @default(cuid())
+  conversationId   String
+  conversation     AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role             AiMessageRole
+  content          String
+  model            String?
+  promptTokens     Int?
+  completionTokens Int?
+  createdAt        DateTime       @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
 }
